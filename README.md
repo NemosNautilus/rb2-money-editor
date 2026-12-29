@@ -1,101 +1,69 @@
 # 💰 Rock Band 2 Money Editor (2025)
 
-![RB2 Money Editor](https://nemosnautilus.com/money/money.png)
+**Rock Band 2 Money Editor** is a Windows application that lets you edit the money and names of individual characters in your Rock Band 2 save. You can now see the entire roster, give each character a different balance, or max everyone out with one click.
 
----
+![Rock Band 2 Money Editor](https://nemosnautilus.com/money/money_new.png)
 
-## What Is This?
+## Supported save files
 
-**Rock Band 2 Money Editor** is a simple Windows application that allows you to edit the **money value** in your **Rock Band 2 save game file**.
+| Platform | File to open |
+| --- | --- |
+| Xbox 360 | `band` |
+| PlayStation 3 (RPCS3) | `RB2.SAV` |
 
-The project was inspired by an obscure executable discovered by Discord user **Bubbles**, dating back to **2012**, created by an unknown author. Unfortunately, the original executable refuses to run — even under compatibility mode — and it is unclear whether it ever actually worked as advertised.
+For Xbox 360 saves, keep `KV.bin` in the same folder as the editor executable. The editor needs it to sign the modified save.
 
-After thoroughly decompiling and analyzing the heavily obfuscated source code, it is my opinion that the original tool **would not have functioned correctly**.
+Wii saves aren't supported yet. If you're a Wii player and want to help me add support, get in touch!
 
----
+> [!WARNING]
+> **Make your own backup before editing.** The editor creates a `.bak` copy beside your save before replacing it for the first time. If that backup already exists, the editor leaves it alone. I can't restore a corrupted save.
 
-## Project Background
+## How to use it
 
-I created this version in **June 2025** as a **proof of concept**, following extensive effort reversing and studying the original application.
+1. Click **Open File** or drag your save onto the editor window.
+2. Select a character from the roster. You'll see their **Player Name**, **Current Money**, and **Money Offset**, along with the **Band Name** when available.
+3. Enter a balance in **New Money** or use one of the buttons below. You can also edit **Player Name**.
+4. Switch characters and keep editing. The roster shows your pending balances, while **Current Money** shows the selected character's last saved balance.
+5. Click **Save Changes** once to apply all pending edits. The editor verifies the updated data before replacing your save.
+6. Transfer the edited save back to your Xbox 360 or RPCS3.
+7. **Profit.**
 
-Progress only truly began once I abandoned the idea of recreating the original behavior and instead chose to **rebuild the project from scratch**, using modern tooling and a clean approach.
+| Button | What it does |
+| --- | --- |
+| **Max Selected** | Gives the selected character $2,147,483,647. |
+| **Max All** | Gives every character in the save $2,147,483,647. |
+| **Reset Selected** | Discards the selected character's unsaved name and money changes. Other characters keep their pending edits. |
 
-This project would not have been possible without the **DTB decryption code** from **StackOverflow0x’s Rock Band 3 Save Game Scores Editor**.
+For a custom balance, enter digits only, from `0` to `2147483647`. The maximum is `0x7FFFFFFF` in hexadecimal.
 
-As always, I put my own spin on it — enjoy!
+**Want to max out everyone except one character?** Click **Max All**, select that character, then click **Reset Selected** to restore their saved name and balance before saving.
 
----
+## Renaming characters
 
-## Supported Save Files
+The editor shows how many **UTF-8 bytes** the selected name must use. Keeping the same byte length preserves the position of the data that follows the name in the save.
 
-The application currently supports:
+For example, you can rename `Jill` to `Jack` because both use four bytes. `José` also has four letters, but it uses five UTF-8 bytes. The editor also updates matching band roster entries linked to that character's ID.
 
-- **Xbox 360** Rock Band 2 *band* save game files
-- **PlayStation 3 (RPCS3)** save files (`RB2.SAV`)
+## Why is Save Changes disabled?
 
-❌ **Wii is not supported at this time**
+An asterisk (`*`) marks a character with unsaved changes. A red row marked `!` means the name or balance is invalid. **Save Changes** becomes available when you have at least one pending edit and every row is valid.
 
-> If you are a Wii player and want to collaborate on adding support, feel free to reach out.
+If the editor can't verify the expected number of characters, it stops loading that save. Please let me know if this happens with your file.
 
----
+## Need help?
 
-## How to Use
+Find me (**Nemo**) on Discord in **Nemo's Nautilus**, where I provide support for my tools. Please include the following so I can investigate.
 
-1. Obtain your **Rock Band 2 save game file**  
-   (Xbox 360 or PS3 / RPCS3)
+- Your platform and a copy of the original save
+- The affected character names and their expected balances in the Rock Shop
+- What the editor displayed and any error message you received
 
-2. Open the application and:
-   - Click **Open File**, **or**
-   - Drag and drop the save file onto the window
+## Project background
 
-3. The application will display:
-   - Player name
-   - Band name
-   - Offset where the money value is stored  
-     *(this varies between save files)*
-   - Current money value
+Discord user **Bubbles** found an obscure Rock Band 2 money editor dating back to **2012**. Its author is unknown. I couldn't get it to run, even in compatibility mode, and after decompiling and studying the heavily obfuscated code, I doubt it ever worked as advertised.
 
-4. Choose how to edit your money:
-   - Enter a custom value manually, **or**
-   - Click **Max Money** to set the value to:
-     - `0xFFFFFF`  
-     - `2,147,483,647`
+I started my own version in **June 2025** as a proof of concept. After spending far too long trying to recreate the original, I finally made progress when I decided to build the editor from scratch.
 
-5. Click **Save Changes**
+This project wouldn't have been possible without the DTB decryption code from **StackOverflow0x's Rock Band 3 Save Game Scores Editor**.
 
-6. Transfer the edited save file back to:
-   - Your Xbox 360, or
-   - RPCS3
-
-7. **Profit**
-
----
-
-## It’s Not Working for Me!
-
-If you’re having issues:
-
-- Find me (**Nemo**) on Discord  
-- I run a server called **“Nemo’s Nautilus”**, where I provide support for my tools
-
-When reaching out, please include:
-- Your save game file
-- Your player name
-- The amount of money you believe you should have in the Rock Shop
-
-I’ll take a look and see what I can find.
-
----
-
-## ⚠️ Important — Backup Your Save File
-
-The application automatically creates a **`.bak` backup** of your original save file before making any changes.
-
-That said:
-
-- **Always make your own backup as well**
-- I **cannot restore corrupted save files**
-
-Use at your own risk — backups are your safety net.
-
----
+As always, I put my own spin on it. Enjoy!
