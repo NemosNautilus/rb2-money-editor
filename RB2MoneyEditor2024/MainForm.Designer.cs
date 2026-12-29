@@ -2,18 +2,27 @@
 
 namespace RB2MoneyEditor2025
 {
-    partial class MainForm
+    public partial class MainForm
     {
+        private System.ComponentModel.IContainer components = null;
+
         protected override void Dispose(bool disposing)
         {
-            //if (disposing && this.ch4fAOwdN != null)
-              //  this.ch4fAOwdN.Dispose();
+            if (disposing && components != null)
+                components.Dispose();
             base.Dispose(disposing);
         }
                 
         private void InitializeComponent()
         {            
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(MainForm));
+            this.status = new System.Windows.Forms.Label();
+            this.roster = new System.Windows.Forms.ListView();
+            this.characterColumn = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
+            this.moneyColumn = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
+            this.maxAll = new System.Windows.Forms.Button();
+            this.reset = new System.Windows.Forms.Button();
+            this.hint = new System.Windows.Forms.Label();
             this.lblNewMoney = new System.Windows.Forms.Label();
             this.txtNewMoney = new System.Windows.Forms.TextBox();
             this.txtCurrentMoney = new System.Windows.Forms.TextBox();
@@ -32,12 +41,73 @@ namespace RB2MoneyEditor2025
             ((System.ComponentModel.ISupportInitialize)(this.imgBanner)).BeginInit();
             this.SuspendLayout();
             // 
+            // status
+            // 
+            this.status.Location = new System.Drawing.Point(12, 14);
+            this.status.Name = "status";
+            this.status.Size = new System.Drawing.Size(260, 20);
+            this.status.TabIndex = 14;
+            // 
+            // roster
+            // 
+            this.roster.Columns.AddRange(new System.Windows.Forms.ColumnHeader[] {
+            this.characterColumn,
+            this.moneyColumn});
+            this.roster.FullRowSelect = true;
+            this.roster.HeaderStyle = System.Windows.Forms.ColumnHeaderStyle.Nonclickable;
+            this.roster.HideSelection = false;
+            this.roster.Location = new System.Drawing.Point(12, 38);
+            this.roster.MultiSelect = false;
+            this.roster.Name = "roster";
+            this.roster.Size = new System.Drawing.Size(260, 345);
+            this.roster.TabIndex = 2;
+            this.roster.UseCompatibleStateImageBehavior = false;
+            this.roster.View = System.Windows.Forms.View.Details;
+            this.roster.SelectedIndexChanged += new System.EventHandler(this.roster_SelectedIndexChanged);
+            // 
+            // characterColumn
+            // 
+            this.characterColumn.Text = "Character";
+            this.characterColumn.Width = 129;
+            // 
+            // moneyColumn
+            // 
+            this.moneyColumn.Text = "Money ($)";
+            this.moneyColumn.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
+            this.moneyColumn.Width = 105;
+            // 
+            // maxAll
+            // 
+            this.maxAll.Location = new System.Drawing.Point(475, 189);
+            this.maxAll.Name = "maxAll";
+            this.maxAll.Size = new System.Drawing.Size(56, 22);
+            this.maxAll.TabIndex = 15;
+            this.maxAll.Text = "Max All";
+            this.maxAll.Click += new System.EventHandler(this.maxAll_Click);
+            // 
+            // reset
+            // 
+            this.reset.Location = new System.Drawing.Point(375, 216);
+            this.reset.Name = "reset";
+            this.reset.Size = new System.Drawing.Size(156, 23);
+            this.reset.TabIndex = 16;
+            this.reset.Text = "Reset Selected";
+            this.reset.Click += new System.EventHandler(this.reset_Click);
+            // 
+            // hint
+            // 
+            this.hint.Location = new System.Drawing.Point(294, 247);
+            this.hint.Name = "hint";
+            this.hint.Size = new System.Drawing.Size(240, 36);
+            this.hint.TabIndex = 17;
+            this.hint.TextAlign = System.Drawing.ContentAlignment.TopCenter;
+            // 
             // lblNewMoney
             // 
             this.lblNewMoney.AutoSize = true;
             this.lblNewMoney.BackColor = System.Drawing.Color.Transparent;
             this.lblNewMoney.ForeColor = System.Drawing.Color.Black;
-            this.lblNewMoney.Location = new System.Drawing.Point(20, 165);
+            this.lblNewMoney.Location = new System.Drawing.Point(302, 165);
             this.lblNewMoney.Name = "lblNewMoney";
             this.lblNewMoney.Size = new System.Drawing.Size(67, 13);
             this.lblNewMoney.TabIndex = 6;
@@ -46,26 +116,26 @@ namespace RB2MoneyEditor2025
             // 
             // txtNewMoney
             // 
-            this.txtNewMoney.Location = new System.Drawing.Point(93, 162);
-            this.txtNewMoney.MaxLength = 9;
+            this.txtNewMoney.Location = new System.Drawing.Point(375, 162);
+            this.txtNewMoney.MaxLength = 10;
             this.txtNewMoney.Name = "txtNewMoney";
-            this.txtNewMoney.Size = new System.Drawing.Size(96, 20);
+            this.txtNewMoney.Size = new System.Drawing.Size(156, 20);
             this.txtNewMoney.TabIndex = 5;
             this.txtNewMoney.TextChanged += new System.EventHandler(this.txtNewMoney_TextChanged);
             // 
             // txtCurrentMoney
             // 
-            this.txtCurrentMoney.Location = new System.Drawing.Point(93, 136);
+            this.txtCurrentMoney.Location = new System.Drawing.Point(375, 136);
             this.txtCurrentMoney.Name = "txtCurrentMoney";
             this.txtCurrentMoney.ReadOnly = true;
-            this.txtCurrentMoney.Size = new System.Drawing.Size(96, 20);
+            this.txtCurrentMoney.Size = new System.Drawing.Size(156, 20);
             this.txtCurrentMoney.TabIndex = 4;
             // 
             // lblCurrentMoney
             // 
             this.lblCurrentMoney.AutoSize = true;
             this.lblCurrentMoney.BackColor = System.Drawing.Color.Transparent;
-            this.lblCurrentMoney.Location = new System.Drawing.Point(8, 139);
+            this.lblCurrentMoney.Location = new System.Drawing.Point(290, 139);
             this.lblCurrentMoney.Name = "lblCurrentMoney";
             this.lblCurrentMoney.Size = new System.Drawing.Size(79, 13);
             this.lblCurrentMoney.TabIndex = 3;
@@ -77,9 +147,9 @@ namespace RB2MoneyEditor2025
             this.imgBanner.BackColor = System.Drawing.Color.Transparent;
             this.imgBanner.BackgroundImageLayout = System.Windows.Forms.ImageLayout.None;
             this.imgBanner.Image = global::RB2MoneyEditor2025.Properties.Resources.header;
-            this.imgBanner.Location = new System.Drawing.Point(-4, 217);
+            this.imgBanner.Location = new System.Drawing.Point(284, 287);
             this.imgBanner.Name = "imgBanner";
-            this.imgBanner.Size = new System.Drawing.Size(269, 96);
+            this.imgBanner.Size = new System.Drawing.Size(254, 96);
             this.imgBanner.SizeMode = System.Windows.Forms.PictureBoxSizeMode.StretchImage;
             this.imgBanner.TabIndex = 2;
             this.imgBanner.TabStop = false;
@@ -89,7 +159,7 @@ namespace RB2MoneyEditor2025
             this.btnAbout.BackColor = System.Drawing.Color.White;
             this.btnAbout.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnAbout.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnAbout.Location = new System.Drawing.Point(174, 12);
+            this.btnAbout.Location = new System.Drawing.Point(456, 12);
             this.btnAbout.Name = "btnAbout";
             this.btnAbout.Size = new System.Drawing.Size(75, 40);
             this.btnAbout.TabIndex = 1;
@@ -102,7 +172,7 @@ namespace RB2MoneyEditor2025
             this.btnSave.BackColor = System.Drawing.Color.White;
             this.btnSave.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnSave.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnSave.Location = new System.Drawing.Point(93, 12);
+            this.btnSave.Location = new System.Drawing.Point(375, 12);
             this.btnSave.Name = "btnSave";
             this.btnSave.Size = new System.Drawing.Size(75, 40);
             this.btnSave.TabIndex = 1;
@@ -115,7 +185,7 @@ namespace RB2MoneyEditor2025
             this.btnOpen.BackColor = System.Drawing.Color.White;
             this.btnOpen.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnOpen.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnOpen.Location = new System.Drawing.Point(12, 12);
+            this.btnOpen.Location = new System.Drawing.Point(294, 12);
             this.btnOpen.Name = "btnOpen";
             this.btnOpen.Size = new System.Drawing.Size(75, 40);
             this.btnOpen.TabIndex = 0;
@@ -128,11 +198,11 @@ namespace RB2MoneyEditor2025
             this.btnMaxMoney.BackColor = System.Drawing.Color.White;
             this.btnMaxMoney.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnMaxMoney.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnMaxMoney.Location = new System.Drawing.Point(93, 189);
+            this.btnMaxMoney.Location = new System.Drawing.Point(375, 189);
             this.btnMaxMoney.Name = "btnMaxMoney";
             this.btnMaxMoney.Size = new System.Drawing.Size(96, 22);
             this.btnMaxMoney.TabIndex = 7;
-            this.btnMaxMoney.Text = "&Max Money";
+            this.btnMaxMoney.Text = "&Max Selected";
             this.btnMaxMoney.UseVisualStyleBackColor = false;
             this.btnMaxMoney.Click += new System.EventHandler(this.btnMaxMoney_Click);
             // 
@@ -140,7 +210,7 @@ namespace RB2MoneyEditor2025
             // 
             this.lblMoneyOffset.AutoSize = true;
             this.lblMoneyOffset.BackColor = System.Drawing.Color.Transparent;
-            this.lblMoneyOffset.Location = new System.Drawing.Point(14, 113);
+            this.lblMoneyOffset.Location = new System.Drawing.Point(296, 113);
             this.lblMoneyOffset.Name = "lblMoneyOffset";
             this.lblMoneyOffset.Size = new System.Drawing.Size(73, 13);
             this.lblMoneyOffset.TabIndex = 8;
@@ -149,17 +219,17 @@ namespace RB2MoneyEditor2025
             // 
             // txtOffset
             // 
-            this.txtOffset.Location = new System.Drawing.Point(93, 110);
+            this.txtOffset.Location = new System.Drawing.Point(375, 110);
             this.txtOffset.Name = "txtOffset";
             this.txtOffset.ReadOnly = true;
-            this.txtOffset.Size = new System.Drawing.Size(96, 20);
+            this.txtOffset.Size = new System.Drawing.Size(156, 20);
             this.txtOffset.TabIndex = 9;
             // 
             // lblName
             // 
             this.lblName.AutoSize = true;
             this.lblName.BackColor = System.Drawing.Color.Transparent;
-            this.lblName.Location = new System.Drawing.Point(17, 61);
+            this.lblName.Location = new System.Drawing.Point(299, 61);
             this.lblName.Name = "lblName";
             this.lblName.Size = new System.Drawing.Size(70, 13);
             this.lblName.TabIndex = 10;
@@ -168,15 +238,16 @@ namespace RB2MoneyEditor2025
             // 
             // txtName
             // 
-            this.txtName.Location = new System.Drawing.Point(93, 58);
+            this.txtName.Location = new System.Drawing.Point(375, 58);
             this.txtName.Name = "txtName";
             this.txtName.ReadOnly = true;
-            this.txtName.Size = new System.Drawing.Size(96, 20);
+            this.txtName.Size = new System.Drawing.Size(156, 20);
             this.txtName.TabIndex = 11;
+            this.txtName.TextChanged += new System.EventHandler(this.txtNewMoney_TextChanged);
             // 
             // txtBand
             // 
-            this.txtBand.Location = new System.Drawing.Point(93, 84);
+            this.txtBand.Location = new System.Drawing.Point(375, 84);
             this.txtBand.Name = "txtBand";
             this.txtBand.ReadOnly = true;
             this.txtBand.Size = new System.Drawing.Size(156, 20);
@@ -186,7 +257,7 @@ namespace RB2MoneyEditor2025
             // 
             this.lblBand.AutoSize = true;
             this.lblBand.BackColor = System.Drawing.Color.Transparent;
-            this.lblBand.Location = new System.Drawing.Point(21, 87);
+            this.lblBand.Location = new System.Drawing.Point(303, 87);
             this.lblBand.Name = "lblBand";
             this.lblBand.Size = new System.Drawing.Size(66, 13);
             this.lblBand.TabIndex = 12;
@@ -200,7 +271,12 @@ namespace RB2MoneyEditor2025
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.SystemColors.GradientInactiveCaption;
             this.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
-            this.ClientSize = new System.Drawing.Size(260, 313);
+            this.ClientSize = new System.Drawing.Size(548, 393);
+            this.Controls.Add(this.status);
+            this.Controls.Add(this.roster);
+            this.Controls.Add(this.maxAll);
+            this.Controls.Add(this.reset);
+            this.Controls.Add(this.hint);
             this.Controls.Add(this.txtBand);
             this.Controls.Add(this.lblBand);
             this.Controls.Add(this.txtName);
@@ -224,6 +300,7 @@ namespace RB2MoneyEditor2025
             this.Name = "MainForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "RB2 Money Editor (2025)";
+            this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.MainForm_FormClosing);
             this.DragDrop += new System.Windows.Forms.DragEventHandler(this.MainForm_DragDrop);
             this.DragEnter += new System.Windows.Forms.DragEventHandler(this.MainForm_DragEnter);
             ((System.ComponentModel.ISupportInitialize)(this.imgBanner)).EndInit();
@@ -232,6 +309,21 @@ namespace RB2MoneyEditor2025
 
         }
 
+        private PictureBox imgBanner;
+        private Button btnAbout;
+        private Button btnSave;
+        private Button btnOpen;
+        private Label lblCurrentMoney;
+        private Label lblNewMoney;
+        private TextBox txtNewMoney;
+        private TextBox txtCurrentMoney;
+        private ListView roster;
+        private Button maxAll;
+        private Button reset;
+        private Label status;
+        private Label hint;
+        private ColumnHeader characterColumn;
+        private ColumnHeader moneyColumn;
         private Button btnMaxMoney;
         private Label lblMoneyOffset;
         private TextBox txtOffset;

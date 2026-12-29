@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Windows.Forms;
 using System.IO;
 using System.Linq;
@@ -8,33 +10,95 @@ using System.Reflection;
 
 namespace RB2MoneyEditor2025
 {
-    public partial class MainForm : Form
+    public partial class MainForm : System.Windows.Forms.Form
     {        
-        private PictureBox imgBanner;
-        private Button btnAbout;
-        private Button btnSave;
-        private Button btnOpen;
-        private Label lblCurrentMoney;
-        private Label lblNewMoney;
-        private TextBox txtNewMoney;
-        private TextBox txtCurrentMoney;
         private string inputFile;
-        private Int32 currentMoney;
-        private long moneyOffset;
-        private STFSPackage savePackage;
-        private byte[] encryptedSave;
-        private byte[] decryptedSave;
-        private byte[] strippedSave;
+
+        private List<Character> characters = new List<Character>();
+        private byte[] decryptedSave, originalFile, header, ps3Header;
         private uint xorKey;
-        private bool isPS3Save;
-        private byte[] ps3Header;
+        private bool loading;
+        private int selected = -1;
 
         public MainForm()
         {
             InitializeComponent();
-            btnSave.Enabled = false;
-            btnMaxMoney.Enabled = false;
-            txtNewMoney.ReadOnly = true;
+            SelectPlayer(-1);
+        }
+
+        private void roster_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (!loading && roster.SelectedIndices.Count > 0)
+                SelectPlayer(roster.SelectedIndices[0]);
+        }
+
+        private void maxAll_Click(object sender, EventArgs e)
+        {
+            foreach (var c in characters) c.Amount = int.MaxValue.ToString();
+            SelectPlayer(selected);
+        }
+
+        private void reset_Click(object sender, EventArgs e)
+        {
+            if (selected < 0) return;
+            characters[selected].Reset();
+            SelectPlayer(selected);
+        }
+
+        private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
+        {
+            e.Cancel = !CanDiscard();
+        }
+
+        private bool CanDiscard()
+        {
+            return !characters.Any(c => c.Changed) || MessageBox.Show("Discard unsaved edits?", Text,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }
+
+        private void SelectPlayer(int index)
+        {
+            loading = true;
+            selected = index;
+            var c = index < 0 ? null : characters[index];
+            txtName.ReadOnly = txtNewMoney.ReadOnly = c == null;
+            btnMaxMoney.Enabled = maxAll.Enabled = c != null;
+            txtName.Text = c?.Name ?? "";
+            txtCurrentMoney.Text = c?.OriginalMoney.ToString("N0") ?? "";
+            txtNewMoney.Text = c?.Amount ?? "";
+            txtOffset.Text = c?.MoneyOffset.ToString() ?? "";
+            loading = false;
+            RefreshEdits();
+        }
+
+        private void txtNewMoney_TextChanged(object sender, EventArgs e)
+        {
+            if (loading || selected < 0) return;
+            characters[selected].Name = txtName.Text;
+            characters[selected].Amount = txtNewMoney.Text;
+            RefreshEdits();
+        }
+
+        private void RefreshEdits()
+        {
+            int changes = characters.Count(c => c.Changed);
+            btnSave.Enabled = changes > 0 && characters.All(c => c.Valid);
+            reset.Enabled = selected >= 0 && characters[selected].Changed;
+            status.Text = selected < 0 ? "Open or drop a save file" :
+                characters.Count + " characters   /   " + changes + " edited";
+            hint.Text = selected < 0 ? "" : "Name must use " + characters[selected].NameSize + " UTF-8 bytes.";
+            for (int i = 0; i < characters.Count; i++)
+            {
+                var c = characters[i];
+                var row = roster.Items[i];
+                row.Text = (!c.Valid ? "! " : c.Changed ? "* " : "") + c.Name;
+                int value;
+                row.SubItems[1].Text = int.TryParse(c.Amount, out value) ? value.ToString("N0") : "Invalid";
+                row.ForeColor = c.Valid ? System.Drawing.Color.Black : System.Drawing.Color.Firebrick;
+            }
+            if (selected >= 0 && !characters[selected].Valid)
+                hint.Text = "Use " + characters[selected].NameSize + " UTF-8 bytes for the name.\r\nMoney must be 0 to 2,147,483,647.";
+            else if (characters.Any(c => !c.Valid)) hint.Text += "\r\nCheck rows marked ! before saving.";
         }
 
         private void btnOpen_Click(object obj0, EventArgs obj1)
@@ -74,541 +138,129 @@ namespace RB2MoneyEditor2025
 
         public byte[] dtb_encrypt(byte[] input)
         {
-            xorKey = BitConverter.ToUInt32(new byte[] { 0x4E, 0x45, 0x4D, 0x4F }, 0);
-            Array.Resize(ref input, input.Length + 4);
-            int outSize = input.Length;
+            xorKey = BitConverter.ToUInt32(header, 4);
+            
+            int outSize = checked(input.Length + 4);
             byte[] output = new byte[outSize];
 
             Array.Copy(BitConverter.GetBytes(xorKey), output, 4);
             for (int i = 4; i < outSize; i++)
             {
                 xorKey = dtb_xor(xorKey);
-                output[i] = (byte)(BitConverter.ToUInt32(input, i - 4) ^ (xorKey & 0xff));
+                output[i] = (byte)(input[i - 4] ^ (xorKey & 0xff));
             }
 
             return output;
         }
 
-        private void ValidateInputFile(string inFile)
+
+        private static byte[] Extract(string path)
         {
-            isPS3Save = false;
-            if (Path.GetFileName(inFile).ToLowerInvariant() == "rb2.sav")
-            {
-                isPS3Save = true;
-            }
-            else if (VariousFunctions.ReadFileType(inFile) != XboxFileType.STFS)
-            {
-                MessageBox.Show("Invalid input file!\nOnly valid files are Xbox 360 'band' files and PS3 'RB2.SAV' files", "Invalid File", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-                return;
-            }
-            inputFile = inFile;                      
-            ReadFile();            
-        }     
-
-        public void ReadFile()
-        {
-            txtName.Text = "";
-            txtBand.Text = "";
-            txtCurrentMoney.Text = "";
-            txtNewMoney.Text = "";
-            txtOffset.Text = "";
-                        
-            if (savePackage != null)
-            {
-                savePackage.CloseIO();
-            }
-
-            //back up file
-            var backup = inputFile + ".bak";
-            if (!File.Exists(backup))
-            {
-                File.Copy(inputFile, inputFile + ".bak", true);
-            }
-
-            if (isPS3Save)
-            {
-                encryptedSave = File.ReadAllBytes(inputFile); //no container
-            }
-            else //Xbox 360
-            {     
-                savePackage = new STFSPackage(inputFile);
-                if (!savePackage.ParseSuccess)
-                {
-                    MessageBox.Show("Failed to parse input file", "Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-                    return;
-                }
-                var xSave = savePackage.GetFile("save.dat");
-                if (xSave == null)
-                {
-                    if (!savePackage.ParseSuccess)
-                    {
-                        MessageBox.Show("Could not locate save.dat file in input file", "Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-                        savePackage.CloseIO();
-                        return;
-                    }
-                }
-                encryptedSave = xSave.Extract();
-            }              
-            strippedSave = encryptedSave.Skip(4).ToArray();
-            decryptedSave = dtb_decrypt(strippedSave);
-            
-            if (isPS3Save)
-            {
-                ps3Header = decryptedSave.Take(145).ToArray();
-                decryptedSave = decryptedSave.Skip(145).ToArray();
-            }            
-
-            int nameLength = BitConverter.ToInt32(decryptedSave, 0x0C);
-            txtName.Text = Encoding.ASCII.GetString(decryptedSave, 0x10, nameLength);
-
-            moneyOffset = FindMoneyOffset(decryptedSave);
-            txtOffset.Text = moneyOffset.ToString();
-            if (moneyOffset == -1)
-            {
-                MessageBox.Show("Failed to locate money offset, can't continue", "Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-                if (!isPS3Save)
-                {
-                    savePackage.CloseIO();
-                }
-                return;
-            }
-
-            currentMoney = BitConverter.ToInt32(decryptedSave, Convert.ToInt32(moneyOffset));
-            txtCurrentMoney.Text = currentMoney.ToString();
-            btnSave.Enabled = false;
-            txtNewMoney.ReadOnly = false;
-            btnMaxMoney.Enabled = true;
-            txtNewMoney.Focus();
-        }
-
-        string GetBandName(byte[] data)
-        {
-            var bandName = "";
+            var package = new STFSPackage(path);
             try
             {
-                byte[] pattern = new byte[] { 0x01, 0x00, 0x00, 0x00, 0x31, 0x00, 0x00, 0x00 }; //fixed identifier
-                int patternIndex = -1;
-
-                // Search for pattern
-                for (int i = 0; i <= data.Length - pattern.Length; i++)
-                {
-                    bool found = true;
-                    for (int j = 0; j < pattern.Length; j++)
-                    {
-                        if (data[i + j] != pattern[j])
-                        {
-                            found = false;
-                            break;
-                        }
-                    }
-
-                    if (found)
-                    {
-                        patternIndex = i;
-                        break;
-                    }
-                }
-
-                if (patternIndex >= 0)
-                {
-                    int lengthOffset = patternIndex + pattern.Length;
-                    int bandNameLength = BitConverter.ToInt32(data, lengthOffset);
-                    int bandNameOffset = lengthOffset + 4;
-                    bandName = Encoding.ASCII.GetString(data, bandNameOffset, bandNameLength);
-                }
+                if (!package.ParseSuccess) throw new InvalidDataException("Invalid Xbox package.");
+                var entry = package.GetFile("save.dat");
+                if (entry == null) throw new InvalidDataException("Missing save.dat.");
+                return entry.Extract();
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Error getting band name:\n\n" + ex.Message + "\n\n" + ex.StackTrace, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-            return bandName;
+            finally { package.CloseIO(); }
         }
 
-        long FindMoneyOffset(byte[] data)
+        private void ValidateInputFile(string path)
         {
-            var offset = 0;
+            if (!CanDiscard()) return;
+            try { LoadSave(path, 0); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Cannot open save"); }
+        }
+
+        internal void LoadSave(string path, int index)
+        {
+            bool ps3 = string.Equals(Path.GetFileName(path), "RB2.SAV", StringComparison.OrdinalIgnoreCase);
+            if (!ps3 && VariousFunctions.ReadFileType(path) != XboxFileType.STFS)
+                throw new InvalidDataException("Choose an Xbox 360 band file or PS3 RB2.SAV.");
+            var original = File.ReadAllBytes(path);
+            var payload = ps3 ? original : Extract(path);
+            int prefix = ps3 ? 145 : 0;
+            if (payload == null || payload.Length < 24 + prefix) throw new InvalidDataException("Incomplete save.");
+            var plain = dtb_decrypt(payload.Skip(4).ToArray());
+            var data = plain.Skip(prefix).ToArray();
+            string band;
+            var parsed = Character.Parse(data, out band);
+            inputFile = path;
+            originalFile = original;
+            header = payload.Take(8).ToArray();
+            ps3Header = plain.Take(prefix).ToArray();
+            decryptedSave = data;
+            characters = parsed;
+            txtBand.Text = band;
+            loading = true;
+            roster.Items.Clear();
+            foreach (var c in characters) roster.Items.Add(new ListViewItem(new[] { c.Name, "" }));
+            roster.Items[index].Selected = true;
+            roster.Items[index].EnsureVisible();
+            SelectPlayer(index);
+        }
+
+        private static void Inject(string path, byte[] payload)
+        {
+            var kv = new RSAParams(Path.Combine(Application.StartupPath, "KV.bin"));
+            if (!kv.Valid) throw new InvalidDataException("Check KV.bin in the editor folder.");
+            var package = new STFSPackage(path);
             try
             {
-                offset += 12; //ignore first unknown 12 bytes
-                var length = BitConverter.ToInt32(data, offset); //length of player name string
-                offset += 4;
-                txtName.Text = Encoding.ASCII.GetString(data, offset, length); //read player name
-                txtBand.Text = GetBandName(data);
-                offset += length;
-                offset += 31; //ignore unknown bytes
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 22;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 22;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 22;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 22;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 22;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 22;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 30;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 4;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this
-                offset += 14;
-                length = BitConverter.ToInt32(data, offset); //length of next string
-                offset += 4;
-                offset += length; //skip string bytes since we're not doing anything with this                           
-                offset += 16; //this is where the money offset should be
+                if (!package.ParseSuccess || !package.GetFile("save.dat").Inject(new DJsIO(payload, true))
+                    || !package.FlushPackage(kv) || !package.UpdateHeader(kv))
+                    throw new IOException("Could not update or sign the Xbox package.");
             }
-            catch (Exception e)
-            {
-                MessageBox.Show("Error calculating money offset:\n\n" + e.Message + "\n\n" + e.StackTrace, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return -1;
-            }
-            return offset;
-            
-            /* my initial way to find the money offset, above is more likely to always be accurate since it follows the file structure
-            byte[] target = Encoding.ASCII.GetBytes("boston"); //always happens 12 bytes before the first instance of 'boston'
-
-            for (int i = 0; i < data.Length - target.Length; i++)
-            {
-                bool match = true;
-                for (int j = 0; j < target.Length; j++)
-                {
-                    if (data[i + j] != target[j])
-                    {
-                        match = false;
-                        break;
-                    }
-                }
-
-                if (match)
-                {
-                    int moneyOffset = i - 12;
-                    if (moneyOffset >= 0)
-                        return moneyOffset;
-                }
-            }
-
-            return -1; // not found*/
+            finally { package.CloseIO(); }
         }
 
-        public void WriteFile()
-        {          
-            Array.Copy(BitConverter.GetBytes(Convert.ToInt32(txtNewMoney.Text)), 0, decryptedSave, moneyOffset, 4);
-
-            if (isPS3Save)
-            {
-                decryptedSave = ps3Header.Concat(decryptedSave).ToArray();
-            }
-            byte[] reEncrypted = dtb_encrypt(decryptedSave);
-
-            byte[] finalSave = new byte[reEncrypted.Length + 4];
-            finalSave[0] = 0x0E;
-            finalSave[1] = 0x00;
-            finalSave[2] = 0x00;
-            finalSave[3] = 0x00;
-            Array.Copy(reEncrypted, 0, finalSave, 4, reEncrypted.Length);
-
-            var success = false;
-            if (isPS3Save)
-            {
-                File.WriteAllBytes(inputFile, finalSave);
-                success = true;
-            }
-            else
-            {
-                var xSave = savePackage.GetFile("save.dat");
-                if (!xSave.Inject(new DJsIO(finalSave, true)))
-                {
-                    MessageBox.Show("Failed to modify save.dat file", "Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-                    savePackage.CloseIO();
-                    return;
-                }
-
-                //sign CON file                
-                try
-                {
-                    var kv = new RSAParams(Application.StartupPath + "\\KV.bin");
-                    if (kv.Valid)
-                    {
-                        savePackage.FlushPackage(kv);
-                        savePackage.UpdateHeader(kv);
-                        success = true;
-                    }
-                    else
-                    {
-                        success = false;
-                    }
-                    savePackage.CloseIO();
-                }
-                catch
-                {
-                    savePackage.CloseIO();
-                    success = false;
-                }                
-            }
-            if (success)
-            {
-                MessageBox.Show("Modified save game file successfully", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-            else
-            {
-                MessageBox.Show("Modifying save game file failed", "Failure", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-        }       
-
-        private void btnSave_Click(object obj0, EventArgs obj1)
+        internal void WriteFile()
         {
-            if (moneyOffset == -1)
+            var data = (byte[])decryptedSave.Clone();
+            foreach (var c in characters.Where(c => c.Changed)) c.Apply(data);
+            string ignored;
+            var edited = Character.Parse(data, out ignored);
+            for (int i = 0; i < characters.Count; i++)
             {
-                MessageBox.Show("Invalid offset, can't save to file", "Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-                return;
-            }                        
-            WriteFile();            
-            btnSave.Enabled = false;
-            txtNewMoney.ReadOnly = true;
-            btnMaxMoney.Enabled = false;
-        }            
+                if (edited[i].OriginalName != characters[i].Name ||
+                    edited[i].OriginalMoney != int.Parse(characters[i].Amount, CultureInfo.InvariantCulture) ||
+                    edited[i].MoneyOffset != characters[i].MoneyOffset)
+                    throw new InvalidDataException("Edited character failed verification.");
+            }
+            byte[] plain = ps3Header.Concat(data).ToArray();
+            var payload = header.Take(4).Concat(dtb_encrypt(plain)).ToArray();
+            string temp = inputFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                bool ps3 = ps3Header.Length != 0;
+                File.WriteAllBytes(temp, ps3 ? payload : originalFile);
+                if (!ps3) Inject(temp, payload);
+                var check = ps3 ? File.ReadAllBytes(temp) : Extract(temp);
+                if (!check.SequenceEqual(payload) || !dtb_decrypt(check.Skip(4).ToArray()).SequenceEqual(plain))
+                    throw new IOException("Saved data failed verification.");
+                if (!File.ReadAllBytes(inputFile).SequenceEqual(originalFile))
+                    throw new IOException("File changed outside the editor. Reopen it before saving.");
+                string backup = inputFile + ".bak";
+                if (!File.Exists(backup)) File.Copy(inputFile, backup);
+                File.Replace(temp, inputFile, null);
+                LoadSave(inputFile, selected);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+        }
+
+        private void btnSave_Click(object sender, EventArgs e)
+        {
+            try { WriteFile(); MessageBox.Show("Changes saved and verified.", Text); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Save error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        }
 
         private void btnAbout_Click(object sender, EventArgs e)
         {
             MessageBox.Show("Rock Band 2 Money Editor (2025) " + GetAppVersion() + "\n\nInspired by an executable dating back to 2012 by an unknown creator\n" +
                 "Original executable refuses to run and it is unknown if it actually worked - based on thorough decompilation of the obfuscated" +
-                " source code it is my opinion that it would not actually work\n\nThis version was created by Nemo in 2025 as a proof of concept " +
+                " source code it is my opinion that it would not actually work\n\nThis version was originally created by Nemo in 2025 as a proof of concept " +
                 "based on the decompiled source code of the original, plus the necessary DTB decryption routines taken from StackOverflow0x's Rock Band 3 Save " +
                 "Game Scores Editor and further improvements by Nemo\n\nEnjoy", "About", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -624,21 +276,6 @@ namespace RB2MoneyEditor2025
             txtNewMoney.Text = int.MaxValue.ToString();            
         }
 
-        private void txtNewMoney_TextChanged(object sender, EventArgs e)
-        {
-            if (string.IsNullOrEmpty(txtNewMoney.Text)) return;            
-            try
-            {
-                Convert.ToInt32(txtNewMoney.Text);
-            }
-            catch
-            {
-                MessageBox.Show("Invalid value", "Error", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-                txtNewMoney.Text = "";
-            }
-            btnSave.Enabled = txtNewMoney.Text.Length > 0;
-        }
-
         private void MainForm_DragEnter(object sender, DragEventArgs e)
         {
             if (e.Data.GetDataPresent(DataFormats.FileDrop))
@@ -650,5 +287,5 @@ namespace RB2MoneyEditor2025
             var files = (string[])e.Data.GetData(DataFormats.FileDrop);
             ValidateInputFile(files[0]);
         }
-    }    
+    }
 }

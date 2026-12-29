@@ -54,6 +54,7 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Character.cs" />
     <Compile Include="Create.cs" />
     <Compile Include="Cryptography.cs" />
     <Compile Include="DJsIO.cs" />
